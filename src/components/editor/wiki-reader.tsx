@@ -3,15 +3,16 @@ import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import remarkMath from "remark-math"
 import rehypeKatex from "rehype-katex"
+import { openUrl } from "@tauri-apps/plugin-opener"
 import "katex/dist/katex.min.css"
 import { transformWikilinks } from "@/lib/wikilink-transform"
-import { resolveRelatedSlug } from "@/lib/wiki-page-resolver"
 import { resolveMarkdownImageSrc } from "@/lib/markdown-image-resolver"
 import { normalizePath } from "@/lib/path-utils"
 import { detectLanguage } from "@/lib/detect-language"
 import { getHtmlLang, getTextDirection } from "@/lib/language-metadata"
 import { useWikiStore } from "@/stores/wiki-store"
 import { MermaidDiagram, unwrapMermaidPre } from "@/components/mermaid-diagram"
+import { resolveWikiReaderLinkAction } from "./wiki-reader-links"
 
 interface WikiReaderProps {
   body: string
@@ -42,18 +43,18 @@ export function WikiReader({ body }: WikiReaderProps) {
   const wikiRoot = projectPath ? `${projectPath}/wiki` : null
 
   function handleAnchorClick(e: React.MouseEvent<HTMLAnchorElement>, href: string) {
-    if (!href.startsWith("#")) return
+    const action = resolveWikiReaderLinkAction({ href, fileTree, wikiRoot })
+    if (action.kind === "ignore") return
+
     e.preventDefault()
-    if (!wikiRoot) return
-    const slug = (() => {
-      try {
-        return decodeURIComponent(href.slice(1))
-      } catch {
-        return href.slice(1)
-      }
-    })()
-    const path = resolveRelatedSlug(fileTree, slug, wikiRoot)
-    if (path) setSelectedFile(path)
+    if (action.kind === "wiki") {
+      setSelectedFile(action.path)
+      return
+    }
+
+    void openUrl(action.href).catch((err) => {
+      console.error("[wiki-reader] openUrl failed:", err)
+    })
   }
 
   return (
@@ -69,11 +70,13 @@ export function WikiReader({ body }: WikiReaderProps) {
         components={{
           a: ({ href, children, ...props }) => {
             const h = typeof href === "string" ? href : ""
-            const isWikilink = h.startsWith("#")
+            const action = resolveWikiReaderLinkAction({ href: h, fileTree, wikiRoot })
+            const isWikilink = action.kind === "wiki"
+            const isExternal = action.kind === "external"
             return (
               <a
                 href={h || undefined}
-                onClick={(e) => isWikilink && handleAnchorClick(e, h)}
+                onClick={(e) => (isWikilink || isExternal) && handleAnchorClick(e, h)}
                 className={
                   isWikilink
                     ? "cursor-pointer text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
