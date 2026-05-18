@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react"
 import { convertFileSrc } from "@tauri-apps/api/core"
+import { openUrl } from "@tauri-apps/plugin-opener"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import remarkMath from "remark-math"
@@ -20,6 +21,7 @@ import { resolveMarkdownImageSrc } from "@/lib/markdown-image-resolver"
 import { detectLanguage } from "@/lib/detect-language"
 import { getHtmlLang, getTextDirection } from "@/lib/language-metadata"
 import { parseFrontmatter } from "@/lib/frontmatter"
+import { isExternalHttpUrl } from "@/lib/external-link"
 import { FrontmatterPanel } from "@/components/editor/frontmatter-panel"
 import { useWikiStore } from "@/stores/wiki-store"
 import { MermaidDiagram, unwrapMermaidPre } from "@/components/mermaid-diagram"
@@ -220,6 +222,26 @@ function TextPreview({ filePath, content, label }: { filePath: string; content: 
                 {...props}
               />
             ),
+            a: ({ href, children, ...props }) => {
+              const h = typeof href === "string" ? href : ""
+              const isExternal = isExternalHttpUrl(h)
+              return (
+                <a
+                  href={h || undefined}
+                  onClick={(e) => {
+                    if (!isExternal) return
+                    e.preventDefault()
+                    void openUrl(h).catch((err) => {
+                      console.error("[file-preview] openUrl failed:", err)
+                    })
+                  }}
+                  className="text-primary underline underline-offset-2"
+                  {...props}
+                >
+                  {children}
+                </a>
+              )
+            },
             table: ({ children, ...props }) => (
               <div className="my-2 overflow-x-auto rounded border border-border">
                 <table className="w-full border-collapse text-xs" {...props}>{children}</table>

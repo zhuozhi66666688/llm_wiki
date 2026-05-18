@@ -10,6 +10,7 @@ import {
   Image as ImageIcon,
 } from "lucide-react"
 import { useWikiStore } from "@/stores/wiki-store"
+import { openUrl } from "@tauri-apps/plugin-opener"
 import { readFile, writeFile, listDirectory } from "@/commands/fs"
 import { lastQueryPages } from "@/components/chat/chat-panel"
 import type { DisplayMessage } from "@/stores/chat-store"
@@ -19,6 +20,7 @@ import { convertLatexToUnicode } from "@/lib/latex-to-unicode"
 import { normalizePath, getFileName } from "@/lib/path-utils"
 import { makeQueryFileName } from "@/lib/wiki-filename"
 import { hasUsableLlm } from "@/lib/has-usable-llm"
+import { isExternalHttpUrl } from "@/lib/external-link"
 import { resolveMarkdownImageSrc } from "@/lib/markdown-image-resolver"
 import { findRawSourceForImage, imageUrlToAbsolute } from "@/lib/raw-source-resolver"
 import { detectLanguage } from "@/lib/detect-language"
@@ -677,6 +679,23 @@ function MarkdownContent({ content }: { content: string }) {
               if (href?.startsWith("wikilink:")) {
                 const pageName = href.slice("wikilink:".length)
                 return <WikiLink pageName={pageName}>{children}</WikiLink>
+              }
+              if (href && isExternalHttpUrl(href)) {
+                return (
+                  <a
+                    href={href}
+                    onClick={(e) => {
+                      e.preventDefault()
+                      void openUrl(href).catch((err) => {
+                        console.error("[chat-message] openUrl failed:", err)
+                      })
+                    }}
+                    className="text-primary underline underline-offset-2"
+                    title={href}
+                  >
+                    {children}
+                  </a>
+                )
               }
               return (
                 <span className="text-primary underline cursor-default" title={href}>

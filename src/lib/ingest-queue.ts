@@ -237,6 +237,28 @@ export async function retryTask(taskId: string): Promise<void> {
 }
 
 /**
+ * Retry every failed task for the active project in one shot.
+ * Returns how many tasks were reset to pending.
+ */
+export async function retryFailedTasks(): Promise<number> {
+  if (!currentProjectId) return 0
+
+  let retried = 0
+  for (const task of queue) {
+    if (task.projectId !== currentProjectId) continue
+    if (task.status !== "failed") continue
+    task.status = "pending"
+    task.error = null
+    retried++
+  }
+
+  if (retried === 0) return 0
+  await saveQueue(currentProjectPath)
+  processNext(currentProjectId)
+  return retried
+}
+
+/**
  * Cancel a pending or processing task.
  * If processing, aborts the LLM call and cleans up generated files.
  */

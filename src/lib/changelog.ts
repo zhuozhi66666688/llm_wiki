@@ -26,7 +26,7 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "0.4.9",
+    version: "0.4.10",
     date: "2026-05-11",
     highlights: {
       en: ["Fixed Windows compatibility issues around file paths, source sync, and file deletion."],

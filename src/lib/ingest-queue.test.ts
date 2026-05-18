@@ -54,6 +54,7 @@ import {
   enqueueIngest,
   enqueueBatch,
   retryTask,
+  retryFailedTasks,
   cancelTask,
   cancelAllTasks,
   clearCompletedTasks,
@@ -210,6 +211,27 @@ describe("ingest-queue — retry & failure", () => {
     await retryTask(taskId)
     await flushMicrotasks(10)
 
+    expect(getQueue()).toHaveLength(0)
+  })
+
+  it("retryFailedTasks resets every failed task for the active project", async () => {
+    mockAutoIngest.mockRejectedValue(new Error("always fails"))
+
+    await enqueueBatch(TEST_ID, [
+      { sourcePath: "x.md", folderContext: "" },
+      { sourcePath: "y.md", folderContext: "" },
+    ])
+    await flushMicrotasks(50)
+
+    expect(getQueue().every((task) => task.status === "failed")).toBe(true)
+
+    mockAutoIngest.mockReset()
+    mockAutoIngest.mockResolvedValue(["wiki/sources/foo.md"])
+
+    const retried = await retryFailedTasks()
+    expect(retried).toBe(2)
+
+    await flushMicrotasks(20)
     expect(getQueue()).toHaveLength(0)
   })
 })

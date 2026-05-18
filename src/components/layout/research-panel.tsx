@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from "react"
+import { openUrl } from "@tauri-apps/plugin-opener"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import remarkMath from "remark-math"
@@ -16,6 +17,7 @@ import { queueResearch } from "@/lib/deep-research"
 import { normalizePath } from "@/lib/path-utils"
 import { isImeComposing } from "@/lib/keyboard-utils"
 import { detectLanguage } from "@/lib/detect-language"
+import { isExternalHttpUrl } from "@/lib/external-link"
 import { getHtmlLang, getTextDirection } from "@/lib/language-metadata"
 import { MermaidDiagram, unwrapMermaidPre } from "@/components/mermaid-diagram"
 
@@ -178,6 +180,26 @@ function SynthesisBlock({ synthesis, isStreaming }: { synthesis: string; isStrea
             remarkPlugins={[remarkGfm, remarkMath]}
             rehypePlugins={[rehypeKatex]}
             components={{
+              a: ({ href, children, ...props }) => {
+                const h = typeof href === "string" ? href : ""
+                const isExternal = isExternalHttpUrl(h)
+                return (
+                  <a
+                    href={h || undefined}
+                    onClick={(e) => {
+                      if (!isExternal) return
+                      e.preventDefault()
+                      void openUrl(h).catch((err) => {
+                        console.error("[research-panel] openUrl failed:", err)
+                      })
+                    }}
+                    className="text-primary underline underline-offset-2"
+                    {...props}
+                  >
+                    {children}
+                  </a>
+                )
+              },
               table: ({ children, ...props }) => (
                 <div className="my-2 overflow-x-auto rounded border border-border">
                   <table className="w-full border-collapse text-xs" {...props}>{children}</table>

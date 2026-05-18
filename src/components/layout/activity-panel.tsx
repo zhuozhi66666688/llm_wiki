@@ -8,7 +8,7 @@ import { useActivityStore, type ActivityItem } from "@/stores/activity-store"
 import { useWikiStore } from "@/stores/wiki-store"
 import { useFileSyncStore } from "@/stores/file-sync-store"
 import { normalizePath, getFileName, isAbsolutePath } from "@/lib/path-utils"
-import { getQueue, getQueueSummary, retryTask, cancelTask, cancelAllTasks, type IngestTask } from "@/lib/ingest-queue"
+import { getQueue, getQueueSummary, retryTask, retryFailedTasks, cancelTask, cancelAllTasks, type IngestTask } from "@/lib/ingest-queue"
 import {
   ignoreFileChangeTask,
   rescanProjectFiles,
@@ -92,6 +92,11 @@ export function ActivityPanel() {
     )) return
     cancelAllTasks()
   }, [project, queueSummary.pending, queueSummary.processing])
+
+  const handleRetryAllFailed = useCallback(() => {
+    if (!project) return
+    void retryFailedTasks()
+  }, [project])
 
   const handleFileSyncRescan = useCallback(() => {
     if (!project) return
@@ -226,6 +231,15 @@ export function ActivityPanel() {
                     Cancel all
                   </button>
                 )}
+                {queueSummary.failed > 1 && (
+                  <button
+                    onClick={handleRetryAllFailed}
+                    className="rounded px-1.5 py-0.5 text-[10px] hover:bg-accent hover:text-foreground"
+                    title="Retry all failed tasks"
+                  >
+                    Retry failed
+                  </button>
+                )}
               </div>
               <div className="h-1.5 rounded-full bg-muted overflow-hidden">
                 <div
@@ -246,6 +260,16 @@ export function ActivityPanel() {
           {queueTasks.filter((t) => t.status === "failed").map((task) => (
             <QueueRow key={task.id} task={task} onRetry={handleIngestRetry} onCancel={handleIngestCancel} />
           ))}
+          {hasQueue && queueSummary.failed > 1 && (
+            <div className="border-b border-border/50 px-3 py-1.5">
+              <button
+                onClick={handleRetryAllFailed}
+                className="w-full rounded border border-border/60 px-2 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+              >
+                Retry all failed tasks ({queueSummary.failed})
+              </button>
+            </div>
+          )}
 
           {/* Activity items */}
           {items.map((item) => {
